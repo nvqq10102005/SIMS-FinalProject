@@ -1,0 +1,239 @@
+﻿@page "/scores"
+@using Microsoft.EntityFrameworkCore
+@using SIMS.Data
+@using MiniExcelLibs
+@using System.IO
+@using MiniExcelLibs.Attributes
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject IJSRuntime JS
+
+<!-- QUAN TRỌNG: Thêm dòng này để nút bấm hoạt động -->
+@rendermode InteractiveServer
+
+<PageTitle>Score Management</PageTitle>
+
+<div class="container-fluid mt-4">
+    <!-- ... (Phần giao diện giữ nguyên như cũ) ... -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="text-primary"><i class="bi bi-calculator me-2"></i>Score Management</h2>
+        <a href="scores/create" class="btn btn-success">
+            <i class="bi bi-plus-lg"></i> Create New
+        </a>
+    </div>
+
+    <!-- IMPORT / EXPORT SECTION -->
+    <div class="card bg-light border-0 mb-4">
+        <div class="card-body">
+            <div class="row align-items-end">
+                <!-- Chọn file -->
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold text-muted">1. Select Excel File (StudentId, CourseId, Midterm, Final)</label>
+                    <InputFile OnChange="OnInputFileChange" class="form-control" accept=".xlsx" />
+                </div>
+
+                <!-- Nút Import -->
+                <div class="col-md-3">
+                    <button class="btn btn-primary w-100" @onclick="ProcessImport" disabled="@(selectedFile == null)">
+                        <i class="bi bi-box-arrow-in-down"></i> 2. Import Data
+                    </button>
+                </div>
+
+                <!-- Nút Export -->
+                <div class="col-md-4 text-end">
+                    <button class="btn btn-outline-success" @onclick="ExportData" title="Download Template or Data">
+                        <i class="bi bi-file-earmark-excel"></i> Export / Template
+                    </button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Message))
+            {
+                <div class="alert @(IsError ? "alert-danger" : "alert-success") mt-3 mb-0">
+                    @Message
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- DATA TABLE (Giữ nguyên) -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>Student</th>
+                            <th>Course</th>
+                            <th class="text-center">Midterm</th>
+                            <th class="text-center">Final</th>
+                            <th class="text-center">Total</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Scores)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@item.Student?.UserName</div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">@item.StudentId</small>
+                                </td>
+                                <td>
+                                    <div>@item.Course?.Name</div>
+                                    <span class="badge bg-secondary">@item.Course?.Subject?.Code</span>
+                                </td>
+                                <td class="text-center">@item.Midterm</td>
+                                <td class="text-center">@item.Final</td>
+                                <td class="text-center fw-bold text-primary">@item.TotalScore.ToString("0.0")</td>
+                                <td class="text-center">
+                                    <a href="scores/edit?id=@item.Id" class="btn btn-sm btn-outline-warning"><i class="bi bi-pencil"></i></a>
+                                    <a href="scores/details?id=@item.Id" class="btn btn-sm btn-outline-info"><i class="bi bi-eye"></i></a>
+                                    <a href="scores/delete?id=@item.Id" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Score> Scores = new();
+    private string Message = "";
+    private bool IsError = false;
+    private IBrowserFile? selectedFile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Scores = await context.Scores
+            .Include(s => s.Student)
+            .Include(s => s.Course).ThenInclude(c => c.Subject)
+            .OrderByDescending(s => s.Id)
+            .ToListAsync();
+    }
+
+    private void OnInputFileChange(InputFileChangeEventArgs e)
+    {
+        selectedFile = e.File;
+        Message = $"Selected: {selectedFile.Name} ({selectedFile.Size / 1024} KB). Click 'Import Data' to start.";
+        IsError = false;
+        // Bắt buộc gọi StateHasChanged để giao diện cập nhật nút Import (bỏ disable)
+        StateHasChanged();
+    }
+
+    private class ScoreImportDto
+    {
+        [ExcelColumnName("StudentId")]
+        public string? StudentId { get; set; }
+
+        [ExcelColumnName("CourseId")]
+        public int CourseId { get; set; }
+
+        [ExcelColumnName("Midterm")]
+        public double Midterm { get; set; }
+
+        [ExcelColumnName("Final")]
+        public double Final { get; set; }
+    }
+
+    private async Task ProcessImport()
+    {
+        if (selectedFile == null) return;
+
+        Message = "Processing...";
+        IsError = false;
+        StateHasChanged();
+
+        try
+        {
+            var path = Path.GetTempFileName();
+            await using (var stream = File.Create(path))
+            {
+                await selectedFile.OpenReadStream(maxAllowedSize: 5120000).CopyToAsync(stream);
+            }
+
+            var rows = MiniExcel.Query<ScoreImportDto>(path).ToList();
+
+            if (rows == null || rows.Count == 0)
+            {
+                IsError = true;
+                Message = "File empty.";
+                File.Delete(path);
+                return;
+            }
+
+            using var context = DbFactory.CreateDbContext();
+            int count = 0;
+            int updated = 0;
+
+            foreach (var row in rows)
+            {
+                if (string.IsNullOrEmpty(row.StudentId) || row.CourseId == 0) continue;
+
+                var exist = await context.Scores
+                    .FirstOrDefaultAsync(s => s.StudentId == row.StudentId && s.CourseId == row.CourseId);
+
+                if (exist != null)
+                {
+                    exist.Midterm = row.Midterm;
+                    exist.Final = row.Final;
+                    updated++;
+                }
+                else
+                {
+                    context.Scores.Add(new Score
+                    {
+                        StudentId = row.StudentId,
+                        CourseId = row.CourseId,
+                        Midterm = row.Midterm,
+                        Final = row.Final
+                    });
+                    count++;
+                }
+            }
+            await context.SaveChangesAsync();
+            File.Delete(path);
+
+            Message = $"Success! Added: {count}, Updated: {updated}.";
+            selectedFile = null;
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            Message = "Error: " + ex.Message;
+        }
+    }
+
+    private async Task ExportData()
+    {
+        // Chuẩn bị dữ liệu xuất
+        var data = Scores.Select(s => new
+        {
+            StudentId = s.StudentId,
+            CourseId = s.CourseId,
+            Midterm = s.Midterm,
+            Final = s.Final,
+            // Các cột phụ để dễ nhìn (Excel sẽ tự hiển thị)
+            StudentName = s.Student?.UserName,
+            CourseName = s.Course?.Name
+        });
+
+        // Tạo file Excel trong bộ nhớ
+        using var memoryStream = new MemoryStream();
+        memoryStream.SaveAs(data);
+        memoryStream.Seek(0, SeekOrigin.Begin);
+
+        // Gọi JS để tải về
+        using var streamRef = new DotNetStreamReference(stream: memoryStream);
+        await JS.InvokeVoidAsync("downloadFileFromStream", "Scores_Export.xlsx", streamRef);
+    }
+}

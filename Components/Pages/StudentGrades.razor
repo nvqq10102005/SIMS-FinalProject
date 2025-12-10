@@ -1,0 +1,199 @@
+﻿@page "/student-grades"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@using SIMS.Data
+@attribute [Authorize(Roles = "Student")]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Academic Transcript</PageTitle>
+
+<div class="container mt-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <h2 class="fw-bold text-dark"><i class="bi bi-mortarboard-fill me-2"></i>Academic Transcript</h2>
+        <p class="text-muted">Real-time academic performance based on your results.</p>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+        </div>
+    }
+    else if (!GradeList.Any())
+    {
+        <div class="alert alert-info shadow-sm">
+            <i class="bi bi-info-circle-fill me-2"></i> You don't have any grades recorded yet.
+        </div>
+    }
+    else
+    {
+        <!-- Summary GPA Card -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card bg-primary text-white shadow-sm border-0">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="text-uppercase opacity-75 mb-1">Cumulative GPA</h6>
+                                <h1 class="display-4 fw-bold mb-0">@CalculateGPA().ToString("0.00")</h1>
+                                <span class="badge bg-white text-primary mt-2">Based on @GradeList.Count subjects</span>
+                            </div>
+                            <i class="bi bi-award-fill" style="font-size: 4rem; opacity: 0.3;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex align-items-center justify-content-around">
+                        <div class="text-center">
+                            <h3 class="fw-bold text-success">@GradeList.Count(x => x.TotalScore >= 5.0)</h3>
+                            <span class="text-muted">Passed</span>
+                        </div>
+                        <div class="vr"></div>
+                        <div class="text-center">
+                            <h3 class="fw-bold text-danger">@GradeList.Count(x => x.TotalScore < 5.0)</h3>
+                            <span class="text-muted">Failed</span>
+                        </div>
+                        <div class="vr"></div>
+                        <div class="text-center">
+                            <!-- Giả định mỗi môn 3 tín chỉ -->
+                            <h3 class="fw-bold text-dark">@(GradeList.Count * 3)</h3>
+                            <span class="text-muted">Total Credits</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transcript Table -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h5 class="card-title mb-0 text-primary">Detailed Grades</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">No.</th>
+                            <th>Subject Code</th>
+                            <th>Subject Name</th>
+                            <th class="text-center">Credits</th> <!-- Giả định -->
+                            <th class="text-center">Midterm</th>
+                            <th class="text-center">Final</th>
+                            <th class="text-center">Total (10)</th>
+                            <th class="text-center">Grade</th>
+                            <th class="text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in GradeList.Select((value, index) => new { value, index }))
+                        {
+                            var score = item.value;
+                            var letter = GetLetter(score.TotalScore);
+
+                            <tr>
+                                <td class="ps-4 fw-bold text-muted">@(item.index + 1)</td>
+                                <td><span class="font-monospace text-secondary">@score.Course?.Subject?.Code</span></td>
+                                <td class="fw-bold text-dark">@score.Course?.Subject?.Name</td>
+                                <td class="text-center">3</td> <!-- Hardcode tín chỉ vì DB chưa có -->
+                                <td class="text-center text-muted">@score.Midterm</td>
+                                <td class="text-center text-muted">@score.Final</td>
+                                <td class="text-center fw-bold text-primary">@score.TotalScore.ToString("0.0")</td>
+                                <td class="text-center">
+                                    <span class="badge @GetGradeColor(letter)">@letter</span>
+                                </td>
+                                <td class="text-center">
+                                    @if (score.TotalScore >= 5.0)
+                                    {
+                                        <i class="bi bi-check-circle-fill text-success" title="Passed"></i>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-x-circle-fill text-danger" title="Failed"></i>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-light text-end text-muted small">
+                Data generated at @DateTime.Now.ToString("dd/MM/yyyy HH:mm")
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Score> GradeList { get; set; } = new();
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (user.Identity?.IsAuthenticated == true)
+            {
+                var currentUser = await UserManager.GetUserAsync(user);
+                if (currentUser != null)
+                {
+                    using var context = DbFactory.CreateDbContext();
+
+                    // Lấy dữ liệu thật từ bảng Scores
+                    GradeList = await context.Scores
+                        .Include(s => s.Course)
+                            .ThenInclude(c => c.Subject) // Join sang Subject để lấy Code/Name
+                        .Where(s => s.StudentId == currentUser.Id)
+                        .OrderBy(s => s.Course.Subject.Code)
+                        .ToListAsync();
+                }
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    // --- CÁC HÀM HỖ TRỢ HIỂN THỊ ---
+
+    // Chuyển điểm số sang điểm chữ
+    private string GetLetter(double score)
+    {
+        if (score >= 9) return "A";
+        if (score >= 8) return "B+";
+        if (score >= 7) return "B";
+        if (score >= 6) return "C+";
+        if (score >= 5) return "C";
+        return "F";
+    }
+
+    // Lấy màu badge dựa trên điểm chữ
+    private string GetGradeColor(string letter)
+    {
+        return letter switch
+        {
+            "A" => "bg-success",
+            "B+" or "B" => "bg-primary",
+            "C+" or "C" => "bg-info text-dark",
+            _ => "bg-danger"
+        };
+    }
+
+    // Tính điểm trung bình (GPA)
+    private double CalculateGPA()
+    {
+        if (!GradeList.Any()) return 0;
+        // Tính trung bình cộng của TotalScore
+        return GradeList.Average(x => x.TotalScore);
+    }
+}

@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36429.23
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SIMS", "SIMS.csproj", "{1F2B68F1-E8E7-42EC-BF2F-D3E2FA1D107B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SIMS.TEST", "..\SIMS.TEST\SIMS.TEST.csproj", "{A56B38B7-9D58-4BDF-A013-48C99EF3B693}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{1F2B68F1-E8E7-42EC-BF2F-D3E2FA1D107B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1F2B68F1-E8E7-42EC-BF2F-D3E2FA1D107B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1F2B68F1-E8E7-42EC-BF2F-D3E2FA1D107B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A56B38B7-9D58-4BDF-A013-48C99EF3B693}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A56B38B7-9D58-4BDF-A013-48C99EF3B693}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A56B38B7-9D58-4BDF-A013-48C99EF3B693}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A56B38B7-9D58-4BDF-A013-48C99EF3B693}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

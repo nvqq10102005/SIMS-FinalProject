@@ -10,59 +10,122 @@
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Log in</PageTitle>
+<PageTitle>Log in - SIMS Academy</PageTitle>
 
-<h1>Log in</h1>
-<div class="row">
-    <div class="col-md-4">
-        <section>
-            <StatusMessage Message="@errorMessage" />
-            <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
-                <DataAnnotationsValidator />
-                <h2>Use a local account to log in.</h2>
-                <hr />
-                <ValidationSummary class="text-danger" role="alert" />
-                <div class="form-floating mb-3">
-                    <InputText @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                    <label for="email" class="form-label">Email</label>
-                    <ValidationMessage For="() => Input.Email" class="text-danger" />
-                </div>
-                <div class="form-floating mb-3">
-                    <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="password" />
-                    <label for="password" class="form-label">Password</label>
-                    <ValidationMessage For="() => Input.Password" class="text-danger" />
-                </div>
-                <div class="checkbox mb-3">
-                    <label class="form-label">
-                        <InputCheckbox @bind-Value="Input.RememberMe" class="darker-border-checkbox form-check-input" />
-                        Remember me
-                    </label>
-                </div>
-                <div>
-                    <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
-                </div>
-                <div>
-                    <p>
-                        <a href="Account/ForgotPassword">Forgot your password?</a>
-                    </p>
-                    <p>
-                        <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Register as a new user</a>
-                    </p>
-                    <p>
-                        <a href="Account/ResendEmailConfirmation">Resend email confirmation</a>
+<div class="container-fluid min-vh-100 d-flex p-0">
+    <div class="row g-0 w-100">
+
+        <!-- LEFT SIDE: Branding & Illustration -->
+        <div class="col-lg-6 d-none d-lg-flex flex-column justify-content-center align-items-center bg-light position-relative overflow-hidden">
+            <!-- Background Shape Decoration (Optional) -->
+            <div class="absolute-bg"></div>
+
+            <div class="z-2 text-center p-5">
+                <h1 class="display-5 fw-bold text-primary mb-3">Welcome Back!</h1>
+                <p class="lead text-muted mb-4">Master your future with SIMS Academy. <br>Please login to access your dashboard.</p>
+
+                <img src="/images/boost-scores.png" alt="Alternate Text" />
+            </div>
+        </div>
+
+        <!-- RIGHT SIDE: Login Form -->
+        <div class="col-lg-6 d-flex align-items-center justify-content-center bg-white">
+            <div class="login-wrapper w-100 p-4 p-md-5">
+                <div class="mb-4 text-center text-lg-start">
+                    <span class="badge bg-primary-subtle text-primary mb-2 px-3 py-2 rounded-pill fw-bold">
+                        <i class="bi bi-mortarboard-fill me-1"></i> SIMS Academy
+                    </span>
+                    <h2 class="fw-bold mt-2">Sign In to your account</h2>
+                    <p class="text-muted">
+                        Don't have an account?
+                        <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))" class="text-decoration-none fw-bold">Register here</a>
                     </p>
                 </div>
-            </EditForm>
-        </section>
-    </div>
-    <div class="col-md-6 col-md-offset-2">
-        <section>
-            <h3>Use another service to log in.</h3>
-            <hr />
-            <ExternalLoginPicker />
-        </section>
+
+                <section>
+                    <StatusMessage Message="@errorMessage" />
+
+                    <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger mb-3" role="alert" />
+
+                        <div class="form-floating mb-3">
+                            <InputText @bind-Value="Input.Email" class="form-control form-control-lg bg-light border-0" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                            <label for="email" class="text-muted">Email address</label>
+                            <ValidationMessage For="() => Input.Email" class="text-danger small" />
+                        </div>
+
+                        <div class="form-floating mb-3">
+                            <InputText type="password" @bind-Value="Input.Password" class="form-control form-control-lg bg-light border-0" autocomplete="current-password" aria-required="true" placeholder="password" />
+                            <label for="password" class="text-muted">Password</label>
+                            <ValidationMessage For="() => Input.Password" class="text-danger small" />
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <div class="form-check">
+                                <InputCheckbox @bind-Value="Input.RememberMe" class="form-check-input" />
+                                <label class="form-check-label text-muted" for="Input.RememberMe">Remember me</label>
+                            </div>
+                            <a href="Account/ForgotPassword" class="text-decoration-none small text-muted">Forgot password?</a>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill fw-bold mb-4 shadow-sm">
+                            Log In <i class="bi bi-arrow-right ms-2"></i>
+                        </button>
+
+                        <!-- External Login Divider -->
+                        <div class="position-relative text-center mb-4">
+                            <hr class="text-muted opacity-25">
+                            <span class="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small">OR</span>
+                        </div>
+
+                        <div class="text-center">
+                            <ExternalLoginPicker />
+                        </div>
+
+                        <div class="mt-4 text-center">
+                            <a href="Account/ResendEmailConfirmation" class="text-muted small text-decoration-none">Resend email confirmation</a>
+                        </div>
+                    </EditForm>
+                </section>
+            </div>
+        </div>
     </div>
 </div>
+
+<style>
+    /* Styling riêng cho trang Login */
+    .bg-primary-subtle {
+        background-color: rgba(13, 110, 253, 0.1) !important;
+    }
+
+    .text-primary {
+        color: #0d6efd !important;
+    }
+
+    .login-wrapper {
+        max-width: 550px;
+    }
+
+    .form-control:focus {
+        background-color: #fff;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+        border-color: #86b7fe;
+    }
+
+    /* Trang trí background bên trái */
+    .absolute-bg {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 600px;
+        height: 600px;
+        background: radial-gradient(circle, rgba(13,110,253,0.08) 0%, rgba(255,255,255,0) 70%);
+        z-index: 1;
+        border-radius: 50%;
+    }
+</style>
 
 @code {
     private string? errorMessage;

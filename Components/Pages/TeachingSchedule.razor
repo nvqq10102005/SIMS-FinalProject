@@ -1,0 +1,182 @@
+﻿@page "/teaching-schedule"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@using SIMS.Data
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Lecture")]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Teaching Schedule</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark"><i class="bi bi-calendar-week me-2"></i>Teaching Schedule</h2>
+            <p class="text-muted mb-0">Weekly timetable view</p>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @onclick="LoadDataAsync">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered text-center align-middle mb-0 table-schedule">
+                        <thead class="bg-primary text-white">
+                            <tr>
+                                <th style="width: 100px;">Slot / Time</th>
+                                @foreach (var day in DaysOfWeek)
+                                {
+                                    <th>@day</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int slot = 1; slot <= 4; slot++)
+                            {
+                                <tr>
+                                    <td class="bg-light fw-bold text-muted">
+                                        Slot @slot
+                                        <div class="small fw-normal">@GetTimeForSlot(slot)</div>
+                                    </td>
+                                    @for (int dayIndex = 0; dayIndex < 7; dayIndex++)
+                                    {
+                                        var courseInfo = ScheduleMatrix[slot - 1, dayIndex];
+                                        <td class="@(courseInfo != null ? "bg-info-subtle" : "")">
+                                            @if (courseInfo != null)
+                                            {
+                                                <div class="p-2 rounded border border-info bg-white shadow-sm schedule-item">
+                                                    <div class="fw-bold text-primary">@courseInfo.Course.Subject.Code</div>
+                                                    <div class="small text-dark mb-1">@courseInfo.Course.Name</div>
+                                                    <div class="badge bg-secondary">
+                                                        <i class="bi bi-geo-alt-fill"></i> @courseInfo.Room
+                                                    </div>
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .table-schedule th, .table-schedule td {
+        vertical-align: middle;
+        min-width: 150px;
+        height: 120px;
+    }
+
+    .schedule-item {
+        transition: transform 0.2s;
+        cursor: pointer;
+    }
+
+        .schedule-item:hover {
+            transform: scale(1.05);
+            border-color: var(--bs-primary) !important;
+        }
+</style>
+
+@code {
+    // Class phụ để giả lập dữ liệu lịch học
+    public class ScheduledCourse
+    {
+        public Course Course { get; set; }
+        public string Room { get; set; }
+    }
+
+    private string[] DaysOfWeek = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+    private ScheduledCourse[,] ScheduleMatrix = new ScheduledCourse[4, 7]; // 4 Slots x 7 Days
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (user.Identity?.IsAuthenticated == true)
+            {
+                var currentUser = await UserManager.GetUserAsync(user);
+                if (currentUser != null)
+                {
+                    using var context = DbFactory.CreateDbContext();
+
+                    // 1. Lấy dữ liệu khóa học thật từ DB
+                    var courses = await context.Courses
+                        .Include(c => c.Subject)
+                        .Where(c => c.LectureId == currentUser.Id)
+                        .ToListAsync();
+
+                    // 2. Reset ma trận
+                    ScheduleMatrix = new ScheduledCourse[4, 7];
+
+                    // 3. HARDCODE LOGIC (Giả lập sắp xếp lịch)
+                    // Logic: Duyệt qua các môn học, gán bừa vào thứ/ca dựa trên ID để cố định vị trí
+                    int index = 0;
+                    foreach (var course in courses)
+                    {
+                        // Giả lập:
+                        // - Thứ = (Index) % 6 (Từ thứ 2 đến CN, bỏ qua index 6 để chừa CN nghỉ ngơi nếu muốn)
+                        // - Slot = (Index) % 4 (Từ Slot 1 đến 4)
+
+                        int dayIndex = index % 6; // 0=Mon, 1=Tue...
+                        int slotIndex = (index % 4); // 0=Slot1...
+
+                        // Phòng học giả lập
+                        string room = $"R{(index * 101) % 300 + 100}"; // Random phòng R101, R205...
+
+                        ScheduleMatrix[slotIndex, dayIndex] = new ScheduledCourse
+                        {
+                            Course = course,
+                            Room = room
+                        };
+
+                        index++;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private string GetTimeForSlot(int slot)
+    {
+        return slot switch
+        {
+            1 => "07:30 - 09:50",
+            2 => "10:00 - 12:20",
+            3 => "12:50 - 15:10",
+            4 => "15:20 - 17:40",
+            _ => ""
+        };
+    }
+}

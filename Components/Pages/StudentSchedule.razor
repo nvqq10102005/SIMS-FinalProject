@@ -1,0 +1,187 @@
+﻿@page "/student-schedule"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@using SIMS.Data
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Student")]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>My Timetable</PageTitle>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark"><i class="bi bi-calendar-check me-2"></i>My Timetable</h2>
+            <p class="text-muted mb-0">Weekly schedule based on your enrollments</p>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @onclick="LoadDataAsync">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered text-center align-middle mb-0 table-schedule">
+                        <thead class="bg-primary text-white">
+                            <tr>
+                                <th style="width: 100px;">Slot / Time</th>
+                                @foreach (var day in DaysOfWeek)
+                                {
+                                    <th>@day</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int slot = 1; slot <= 4; slot++)
+                            {
+                                <tr>
+                                    <td class="bg-light fw-bold text-muted">
+                                        Slot @slot
+                                        <div class="small fw-normal">@GetTimeForSlot(slot)</div>
+                                    </td>
+                                    @for (int dayIndex = 0; dayIndex < 7; dayIndex++)
+                                    {
+                                        var courseInfo = ScheduleMatrix[slot - 1, dayIndex];
+                                        <td class="@(courseInfo != null ? "bg-success-subtle" : "")">
+                                            @if (courseInfo != null)
+                                            {
+                                                <div class="p-2 rounded border border-success bg-white shadow-sm schedule-item">
+                                                    <div class="fw-bold text-success">@courseInfo.Course.Subject.Code</div>
+                                                    <div class="small text-dark fw-bold">@courseInfo.Course.Name</div>
+
+                                                    <div class="d-flex justify-content-between mt-2">
+                                                        <span class="badge bg-secondary" title="Room">
+                                                            <i class="bi bi-geo-alt-fill"></i> @courseInfo.Room
+                                                        </span>
+                                                        <span class="badge bg-info text-dark" title="Lecturer">
+                                                            <i class="bi bi-person-badge"></i> @(courseInfo.Course.Lecture?.UserName ?? "TBA")
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .table-schedule th, .table-schedule td {
+        vertical-align: middle;
+        min-width: 160px;
+        height: 130px;
+    }
+
+    .schedule-item {
+        transition: transform 0.2s;
+        font-size: 0.9rem;
+    }
+
+        .schedule-item:hover {
+            transform: scale(1.03);
+            border-color: var(--bs-success) !important;
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15) !important;
+        }
+</style>
+
+@code {
+    public class ScheduledCourse
+    {
+        public Course Course { get; set; }
+        public string Room { get; set; }
+    }
+
+    private string[] DaysOfWeek = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+    private ScheduledCourse[,] ScheduleMatrix = new ScheduledCourse[4, 7];
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (user.Identity?.IsAuthenticated == true)
+            {
+                var currentUser = await UserManager.GetUserAsync(user);
+                if (currentUser != null)
+                {
+                    using var context = DbFactory.CreateDbContext();
+
+                    // Lấy danh sách khóa học mà sinh viên ĐÃ ĐĂNG KÝ (Enrollments)
+                    var enrollments = await context.Enrollments
+                        .Include(e => e.Course)
+                            .ThenInclude(c => c.Subject)
+                        .Include(e => e.Course)
+                            .ThenInclude(c => c.Lecture)
+                        .Where(e => e.StudentId == currentUser.Id)
+                        .ToListAsync();
+
+                    ScheduleMatrix = new ScheduledCourse[4, 7];
+
+                    foreach (var enroll in enrollments)
+                    {
+                        var course = enroll.Course;
+
+                        // LOGIC QUAN TRỌNG: Dùng CourseId để tính ra vị trí cố định.
+                        // Đảm bảo cùng 1 môn học thì Giảng viên và Sinh viên đều thấy cùng 1 giờ.
+                        // Ví dụ: CourseId = 10 -> (10 % 6) = 4 (Thứ 6), (10 % 4) = 2 (Slot 3)
+
+                        int dayIndex = course.Id % 6; // 0-5 (Mon-Sat)
+                        int slotIndex = (course.Id % 4); // 0-3 (Slot 1-4)
+
+                        // Giả lập phòng học dựa trên ID môn học
+                        string room = $"R{(course.Id * 17) % 300 + 100}";
+
+                        ScheduleMatrix[slotIndex, dayIndex] = new ScheduledCourse
+                        {
+                            Course = course,
+                            Room = room
+                        };
+                    }
+                }
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private string GetTimeForSlot(int slot)
+    {
+        return slot switch
+        {
+            1 => "07:30 - 09:50",
+            2 => "10:00 - 12:20",
+            3 => "12:50 - 15:10",
+            4 => "15:20 - 17:40",
+            _ => ""
+        };
+    }
+}

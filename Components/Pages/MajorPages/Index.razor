@@ -2,31 +2,39 @@
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.QuickGrid
 @using SIMS.Data
-@using SIMS.Data
 @implements IAsyncDisposable
 @inject IDbContextFactory<SIMS.Data.ApplicationDbContext> DbFactory
 
-<PageTitle>Index</PageTitle>
+<PageTitle>Majors</PageTitle>
 
-<h1>Index</h1>
+<div class="container-fluid p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="mb-0"><i class="bi bi-mortarboard text-primary"></i> Majors</h1>
+        <a href="majors/create" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Create New</a>
+    </div>
 
-<p>
-    <a href="majors/create">Create New</a>
-</p>
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <QuickGrid Class="table table-hover" Items="context.Majors.Include(m => m.Department)" Pagination="pagination">
+                <PropertyColumn Property="major => major.Name" Sortable="true" />
+                <PropertyColumn Title="Department" Property="major => major.Department.Name" Sortable="true" />
 
-<QuickGrid Class="table" Items="context.Majors.Include(m => m.Department)">
-    <PropertyColumn Property="major => major.Name" />
-    <PropertyColumn title="Department Name" Property="major => major.Department.Name" />
-
-    <TemplateColumn Context="major">
-        <a href="@($"majors/edit?id={major.Id}")">Edit</a> |
-        <a href="@($"majors/details?id={major.Id}")">Details</a> |
-        <a href="@($"majors/delete?id={major.Id}")">Delete</a>
-    </TemplateColumn>
-</QuickGrid>
+                <TemplateColumn Title="Actions" Context="major">
+                    <div class="btn-group" role="group">
+                        <a href="@($"majors/edit?id={major.Id}")" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+                        <a href="@($"majors/details?id={major.Id}")" class="btn btn-outline-info btn-sm"><i class="bi bi-info-circle"></i> Details</a>
+                        <a href="@($"majors/delete?id={major.Id}")" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+                    </div>
+                </TemplateColumn>
+            </QuickGrid>
+            <Paginator State="pagination" />
+        </div>
+    </div>
+</div>
 
 @code {
     private ApplicationDbContext context = default!;
+    private PaginationState pagination = new PaginationState { ItemsPerPage = 10 };
 
     protected override void OnInitialized()
     {

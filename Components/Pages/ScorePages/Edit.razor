@@ -1,0 +1,89 @@
+﻿@page "/scores/edit"
+@using Microsoft.EntityFrameworkCore
+@using SIMS.Data
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Edit Score</PageTitle>
+
+<div class="container mt-4" style="max-width: 600px;">
+    <h3>Edit Score</h3>
+    <hr />
+
+    @if (Score == null)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <EditForm Model="Score" OnValidSubmit="UpdateScore">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label class="form-label">Student</label>
+                <InputSelect @bind-Value="Score.StudentId" class="form-select">
+                    @foreach (var u in Students)
+                    {
+                        <option value="@u.Id">@u.UserName</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Course</label>
+                <InputSelect @bind-Value="Score.CourseId" class="form-select">
+                    @foreach (var c in Courses)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Midterm</label>
+                    <InputNumber @bind-Value="Score.Midterm" class="form-control" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Final</label>
+                    <InputNumber @bind-Value="Score.Final" class="form-control" />
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <a href="scores" class="btn btn-secondary">Cancel</a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    public int Id { get; set; }
+
+    private Score? Score { get; set; }
+    private List<ApplicationUser> Students = new();
+    private List<Course> Courses = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Students = await context.Users.ToListAsync();
+        Courses = await context.Courses.ToListAsync();
+
+        Score = await context.Scores.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (Score == null)
+        {
+            NavigationManager.NavigateTo("scores");
+        }
+    }
+
+    private async Task UpdateScore()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Attach(Score!).State = EntityState.Modified;
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/scores");
+    }
+}

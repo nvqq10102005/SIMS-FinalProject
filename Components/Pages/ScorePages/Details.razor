@@ -1,0 +1,60 @@
+﻿@page "/scores/details"
+@using Microsoft.EntityFrameworkCore
+@using SIMS.Data
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Details</PageTitle>
+
+<div class="container mt-4">
+    <h3>Score Details</h3>
+    <hr />
+    @if (score is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        <dl class="row">
+            <dt class="col-sm-2">Student</dt>
+            <dd class="col-sm-10">@score.Student?.UserName</dd>
+
+            <dt class="col-sm-2">Course</dt>
+            <dd class="col-sm-10">@score.Course?.Name</dd>
+
+            <dt class="col-sm-2">Midterm</dt>
+            <dd class="col-sm-10">@score.Midterm</dd>
+
+            <dt class="col-sm-2">Final</dt>
+            <dd class="col-sm-10">@score.Final</dd>
+
+            <dt class="col-sm-2">Total Score</dt>
+            <dd class="col-sm-10 fw-bold text-primary">@score.TotalScore</dd>
+        </dl>
+        <div>
+            <a href="@($"/scores/edit?id={score.Id}")" class="btn btn-primary">Edit</a>
+            <a href="/scores" class="btn btn-secondary">Back to List</a>
+        </div>
+    }
+</div>
+
+@code {
+    private Score? score;
+
+    [SupplyParameterFromQuery]
+    public int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        score = await context.Scores
+            .Include(s => s.Student)
+            .Include(s => s.Course)
+            .FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (score is null)
+        {
+            NavigationManager.NavigateTo("scores");
+        }
+    }
+}
